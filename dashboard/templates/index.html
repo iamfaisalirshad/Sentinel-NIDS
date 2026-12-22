@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_name }} · Security Dashboard</title>
+  <script>
+    (function () {
+      try {
+        if (sessionStorage.getItem("sentinel-clean-cache")) return;
+        sessionStorage.setItem("sentinel-clean-cache", "1");
+        const jobs = [];
+        if ("serviceWorker" in navigator) {
+          jobs.push(navigator.serviceWorker.getRegistrations()
+            .then((registrations) => Promise.all(registrations.map((r) => r.unregister()))));
+        }
+        if (window.caches) {
+          jobs.push(caches.keys()
+            .then((keys) => Promise.all(keys.map((key) => caches.delete(key)))));
+        }
+        Promise.all(jobs).then(() => location.reload());
+      } catch (error) {
+        console.warn("Cache cleanup skipped", error);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.75 4.75 6v5.6c0 4.6 3.05 8.1 7.25 9.65 4.2-1.55 7.25-5.05 7.25-9.65V6L12 2.75Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 12 2.1 2.2L15.4 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-kicker">Network defense console</span>
+          <h1>{{ app_name }}</h1>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <button id="guide-button" class="guide-button" type="button">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M9.8 9.4a2.4 2.4 0 1 1 3.5 2.1c-.8.5-1.3 1-1.3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 16.8v.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Guide
+        </button>
+        <span class="status-pill"><span class="status-dot"></span> System online</span>
+        <span class="version-pill">v{{ version }}</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="page-intro">
+      <div>
+        <p class="eyebrow">Overview</p>
+        <h2>Security events at a glance</h2>
+        <p class="intro-copy">Monitor detections, review severity, and investigate recent activity across your monitored network.</p>
+      </div>
+      <div class="updated-box">
+        <span>Last updated</span>
+        <strong id="last-updated">—</strong>
+      </div>
+    </section>
+
+    <section class="stat-grid" aria-label="Alert statistics — click a card to filter">
+      <button class="stat-card active" type="button" data-filter="ALL" aria-pressed="true">
+        <div class="stat-top">
+          <span class="stat-label">Total alerts</span>
+          <span class="stat-icon icon-neutral" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6 16V9m6 7V5m6 11v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <strong id="total" class="stat-value">0</strong>
+        <p class="stat-note">All recorded detections</p>
+        <span class="filter-tag">Showing all</span>
+      </button>
+
+      <button class="stat-card stat-high" type="button" data-filter="HIGH" aria-pressed="false">
+        <div class="stat-top">
+          <span class="stat-label">High severity</span>
+          <span class="stat-icon icon-high" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 4 3.5 19h17L12 4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10v4m0 2.4v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <strong id="high" class="stat-value">0</strong>
+        <p class="stat-note">Requires immediate review</p>
+        <span class="filter-tag">High only</span>
+      </button>
+
+      <button class="stat-card stat-medium" type="button" data-filter="MEDIUM" aria-pressed="false">
+        <div class="stat-top">
+          <span class="stat-label">Medium severity</span>
+          <span class="stat-icon icon-medium" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4.5m0 2.4v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <strong id="medium" class="stat-value">0</strong>
+        <p class="stat-note">Warrants investigation</p>
+        <span class="filter-tag">Medium only</span>
+      </button>
+
+      <button class="stat-card stat-low" type="button" data-filter="LOW" aria-pressed="false">
+        <div class="stat-top">
+          <span class="stat-label">Low severity</span>
+          <span class="stat-icon icon-low" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><path d="m8.5 12.2 2.4 2.4 4.7-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </div>
+        <strong id="low" class="stat-value">0</strong>
+        <p class="stat-note">Informational events</p>
+        <span class="filter-tag">Low only</span>
+      </button>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel alerts-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Recent alerts</h2>
+            <p>Click any alert to inspect the full record</p>
+          </div>
+          <button id="refresh" class="refresh-button" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="refresh-label">Refresh</span>
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <label class="search-field">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <input id="search" type="search" placeholder="Search IP, type, or description" autocomplete="off">
+          </label>
+          <label class="filter-field">
+            <span class="sr-only">Filter by severity</span>
+            <select id="severity-filter">
+              <option value="ALL">All severities</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Severity</th>
+                <th>Detection</th>
+                <th>Source</th>
+                <th>Destination</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="alert-rows">
+              <tr><td colspan="6" class="empty-state">
+                <span class="empty-icon" aria-hidden="true">◌</span>
+                <strong>No alerts yet</strong>
+                <span>Run <code>python main.py</code> to generate demo detections.</span>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <aside class="side-stack">
+        <article class="panel side-panel">
+          <div class="side-heading">
+            <h2>Top sources</h2>
+            <span class="side-caption">Click to filter</span>
+          </div>
+          <ul class="source-list" id="attackers">
+            <li class="empty-inline">No source data yet.</li>
+          </ul>
+        </article>
+
+        <article class="panel side-panel">
+          <div class="side-heading">
+            <h2>Detection coverage</h2>
+            <span class="side-caption">Click to learn</span>
+          </div>
+          <ul class="coverage-list" id="coverage-list">
+            <li><button class="coverage-button" type="button" data-detector="Port Scan"><span class="coverage-dot dot-medium"></span><span><strong>Port Scan</strong><small>Unique destination ports</small></span></button></li>
+            <li><button class="coverage-button" type="button" data-detector="Ping Sweep"><span class="coverage-dot dot-low"></span><span><strong>Ping Sweep</strong><small>ICMP host discovery</small></span></button></li>
+            <li><button class="coverage-button" type="button" data-detector="SYN Flood"><span class="coverage-dot dot-high"></span><span><strong>SYN Flood</strong><small>TCP SYN volume</small></span></button></li>
+            <li><button class="coverage-button" type="button" data-detector="SSH Brute Force"><span class="coverage-dot dot-high"></span><span><strong>SSH Brute Force</strong><small>Repeated SSH attempts</small></span></button></li>
+            <li><button class="coverage-button" type="button" data-detector="ARP Spoof"><span class="coverage-dot dot-high"></span><span><strong>ARP Spoof</strong><small>IP-to-MAC changes</small></span></button></li>
+          </ul>
+        </article>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span>{{ app_name }} · Local monitoring dashboard</span>
+    <span>Built for authorized lab and educational use</span>
+  </footer>
+
+  <div id="detail-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="modal-header">
+        <div>
+          <p id="modal-kicker" class="modal-kicker">Alert details</p>
+          <h2 id="modal-title">Details</h2>
+          <p id="modal-subtitle" class="modal-subtitle"></p>
+        </div>
+        <button class="icon-button" type="button" data-close-modal aria-label="Close details">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div id="modal-body" class="modal-body"></div>
+      <footer class="modal-footer">
+        <button id="modal-secondary" class="secondary-button" type="button" hidden>Filter by source</button>
+        <button class="primary-button" type="button" data-close-modal>Close</button>
+      </footer>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
